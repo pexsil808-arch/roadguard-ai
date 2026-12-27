@@ -9,26 +9,41 @@
 :root{color-scheme:dark;--bg:#080d14;--panel:#111b27;--line:#263748;--muted:#9aabba;--green:#32d583;--amber:#f5b942;--red:#ff515b}
 *{box-sizing:border-box}body{margin:0;background:#02060a;color:#f4f7fb;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overscroll-behavior:none}
 main{width:100%;max-width:850px;margin:auto;padding:env(safe-area-inset-top) 12px calc(env(safe-area-inset-bottom) + 18px)}
-body.camera-full main{max-width:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-body.camera-full header,body.camera-full .below-camera{display:none!important}
-body.camera-full .camera-panel{margin:0;padding:0;border:0;border-radius:0;background:#02060a}
-body.camera-full .videoWrap{height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));aspect-ratio:auto;border-radius:0}
+body.camera-full{overflow:hidden;background:#000}
+body.camera-full main{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;margin:0;padding:0;overflow:hidden}
+body.camera-full header,body.camera-full .below-camera,body.camera-full footer{display:none!important}
+body.camera-full .camera-panel{position:absolute;inset:0;margin:0;padding:0;border:0;border-radius:0;background:#000;overflow:hidden}
+body.camera-full .videoWrap{position:absolute;inset:0;width:100vw;height:100dvh;aspect-ratio:auto;border-radius:0}
+body.camera-full video{object-fit:cover}
+body.camera-full canvas{object-fit:cover}
 body.camera-full .status{position:absolute;z-index:4;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;padding:9px 12px;background:#07111dcc;border-radius:12px;margin:0}
 body.camera-full .status strong{font-size:17px}
-body.camera-full .actions{position:absolute;z-index:5;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);margin:0}
+body.camera-full .actions{position:fixed;z-index:20;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);margin:0;display:flex;gap:7px}
+body.camera-full .actions button{padding:10px 11px;font-size:12px;min-height:40px}
+body.camera-full #fullscreen{flex:0 0 auto;background:#dcecff;color:#07111b}
+body.camera-full #start,body.camera-full #stop{flex:1}
 body.camera-full #message{position:absolute;z-index:4;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 64px);margin:0;padding:6px 9px;background:#07111dcc;border-radius:8px}
 header{display:flex;justify-content:space-between;align-items:center;margin:6px 0 16px}
 h1{font-size:21px;letter-spacing:1px;margin:0} .sub{color:var(--muted);font-size:12px;margin-top:4px}
 .pill{border:1px solid var(--line);border-radius:99px;padding:7px 10px;color:var(--muted);font-size:11px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:13px;margin:12px 0}.camera-panel{position:relative}
-.telemetry{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;position:absolute;z-index:4;right:10px;top:66px;width:min(178px,46%);pointer-events:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:13px;margin:12px 0}.camera-panel{position:relative}.safety-banner{font-size:10px;font-weight:800;letter-spacing:.8px;color:#ffd166;background:#3a2a0b;border:1px solid #76571a;border-radius:7px;padding:5px 8px;display:inline-block;margin-top:5px}
+.telemetry{position:absolute;z-index:4;inset:0;pointer-events:none}
 .telemetry .tile{background:#07111ddd;border:1px solid #405164;border-radius:9px;padding:7px 8px;backdrop-filter:blur(8px);min-width:0}
-.telemetry .value{font-size:17px;font-weight:750;line-height:1.1;white-space:nowrap}
+.telemetry .value{font-size:16px;font-weight:750;line-height:1.1;white-space:nowrap}
 .telemetry .label{font-size:9px;letter-spacing:.6px;color:#aab8c5;margin-top:4px}
-.telemetry .wide{grid-column:span 2}
-body.camera-full .telemetry{top:calc(env(safe-area-inset-top) + 72px);right:10px;width:min(164px,43%)}
+.telemetry .speed-card{position:absolute;top:10px;left:10px;min-width:105px}
+.telemetry .speed-card .value{font-size:25px}
+.telemetry .sensor-stack{position:absolute;top:10px;right:10px;display:grid;gap:5px;width:min(126px,38%)}
+.telemetry .bottom-strip{position:absolute;left:10px;right:10px;bottom:10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.motion-meter{height:4px;background:#314254;border-radius:9px;overflow:hidden;margin-top:5px}.prediction-note{position:absolute;z-index:6;left:10px;top:58px;max-width:62%;padding:5px 7px;border-radius:7px;background:#101c2ddd;border:1px solid #718096;color:#e5edf5;font-size:9px;line-height:1.25;pointer-events:none}body.camera-full .prediction-note{top:calc(env(safe-area-inset-top) + 115px)}
+.motion-meter i{display:block;height:100%;width:0%;background:#32d583;transition:width .08s linear}
+.telemetry .bottom-strip .tile{padding:6px}
+body.camera-full .telemetry .speed-card{top:calc(env(safe-area-inset-top) + 66px)}
+body.camera-full .telemetry .sensor-stack{top:calc(env(safe-area-inset-top) + 66px)}
+body.camera-full .telemetry .bottom-strip{bottom:calc(env(safe-area-inset-bottom) + 82px)}
 body.camera-full .telemetry .tile{padding:6px 7px}
-body.camera-full .telemetry .value{font-size:15px}
+body.camera-full .telemetry .value{font-size:14px}
+body.camera-full .telemetry .speed-card .value{font-size:23px}
 .road-guide{position:absolute;z-index:2;left:50%;bottom:0;transform:translateX(-50%);width:64%;height:47%;pointer-events:none;opacity:.65}
 .road-guide svg{width:100%;height:100%}
 .videoWrap{position:relative;background:#02060a;border-radius:14px;overflow:hidden;aspect-ratio:4/3}
@@ -52,18 +67,27 @@ footer{color:var(--muted);font-size:11px;line-height:1.5;margin:14px 2px}
 </head>
 <body>
 <main>
-<header><div><h1>ROADGUARD <span style="color:#32d583">AI</span></h1><div class="sub">SAFARI EDITION · PROTOTYPE 003</div></div><div class="pill" id="connection">MODEL OFFLINE</div></header>
+<header><div><h1>ROADGUARD <span style="color:#32d583">AI</span></h1><div class="sub">SAFARI EDITION · PROTOTYPE 011</div></div><div class="pill" id="connection">MODEL OFFLINE</div></header>
 
 <section class="panel camera-panel">
-  <div class="status"><div><strong id="riskTitle">SYSTEM STANDBY</strong><small id="riskText">Start the camera to begin visual detection.</small></div><div><span class="dot" id="riskDot"></span></div></div>
+  <div class="status"><div><strong id="riskTitle">SYSTEM STANDBY</strong><small id="riskText">Start the camera to begin visual detection.</small><span class="safety-banner">EXPERIMENTAL · NOT A SAFETY DEVICE</span></div><div><span class="dot" id="riskDot"></span></div></div>
   <div class="videoWrap"><video id="video" autoplay muted playsinline></video><canvas id="overlay"></canvas>
     <div class="road-guide" aria-hidden="true"><svg viewBox="0 0 300 220" preserveAspectRatio="none"><path d="M0 220 L112 0 M300 220 L188 0" fill="none" stroke="#8da1b5" stroke-width="2" stroke-dasharray="7 8"/><path d="M150 220 L150 0" fill="none" stroke="#8da1b5" stroke-width="1" stroke-dasharray="5 12" opacity=".35"/></svg></div>
+    <div class="prediction-note" id="predictionNote">PREDICTION DEMO · visible-object paths only</div>
     <div class="telemetry">
-      <div class="tile"><div class="value" id="gpsSpeed">--</div><div class="label">GPS SPEED · KM/H</div></div>
-      <div class="tile"><div class="value" id="gpsAccuracy">--</div><div class="label">GPS ACCURACY</div></div>
-      <div class="tile"><div class="value" id="objectRange">--</div><div class="label">OBJECT DISTANCE</div></div>
-      <div class="tile"><div class="value" id="roadWidth">--</div><div class="label">ROAD WIDTH</div></div>
-      <div class="tile wide"><div class="value" id="heading">--</div><div class="label">TRAVEL DIRECTION · GPS</div></div>
+      <div class="tile speed-card"><div class="value"><span id="gpsSpeed">--</span><span style="font-size:11px;color:#aab8c5"> km/h</span></div><div class="label">YOUR SPEED · GPS</div></div>
+      <div class="sensor-stack">
+        <div class="tile"><div class="value" id="heading">--</div><div class="label">DIRECTION</div></div>
+        <div class="tile"><div class="value" id="gpsAccuracy">--</div><div class="label">GPS ACCURACY</div></div>
+      </div>
+      <div class="bottom-strip">
+        <div class="tile"><div class="value" id="captureFps">--</div><div class="label">CAM FPS</div></div>
+        <div class="tile"><div class="value" id="motionLevel">0%</div><div class="label">IMAGE MOTION</div><div class="motion-meter"><i id="motionBar"></i></div></div>
+        <div class="tile"><div class="value" id="imuState">--</div><div class="label">PHONE IMU</div></div>
+        <div class="tile"><div class="value" id="lightLevel">--</div><div class="label">LIGHT LEVEL</div></div>
+        <div class="tile"><div class="value" id="humanRange">--</div><div class="label">PERSON RANGE · EST.</div></div>
+        <div class="tile"><div class="value" id="detectedCount">0</div><div class="label">OBJECTS</div></div>
+      </div>
     </div>
   </div>
   <div class="actions"><button class="primary" id="start">START CAMERA</button><button class="secondary" id="stop">STOP</button><button class="secondary" id="fullscreen">FULL SCREEN</button></div>
@@ -79,13 +103,25 @@ footer{color:var(--muted);font-size:11px;line-height:1.5;margin:14px 2px}
 </section>
 
 <section class="panel below-camera">
+  <div style="font-weight:700;margin-bottom:8px">PERSON DISTANCE CALIBRATION</div>
+  <p class="note">For an approximate estimate, calibrate with one full-body person at a measured distance. Keep the same camera position, zoom and orientation. This is not a safety-grade rangefinder.</p>
+  <div class="actions" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <label>Person height (m) <input id="personHeight" type="number" min="1.0" max="2.2" step="0.01" value="1.70" style="width:82px"></label>
+    <label>Known distance (m) <input id="knownDistance" type="number" min="1" max="15" step="0.1" value="3.0" style="width:82px"></label>
+    <button class="secondary" id="calibratePerson">CALIBRATE PERSON</button>
+    <button class="secondary" id="clearPersonCalibration">RESET</button>
+  </div>
+  <p class="note" id="calibrationStatus">Not calibrated. Distance will remain unavailable.</p><p class="note" id="calibrationProgress">Calibration samples: 0 / 15</p>
+</section>
+
+<section class="panel below-camera">
   <div style="font-weight:700;margin-bottom:10px">LIVE DETECTIONS</div>
   <div id="objects"><div class="note">No detections yet.</div></div>
 </section>
 
 <section class="panel below-camera">
   <div style="font-weight:700;margin-bottom:8px">WHAT THIS PROTOTYPE CAN MEASURE</div>
-  <p class="note">GPS speed is ground speed from your phone location sensor and may be delayed or inaccurate, especially in tunnels or dense streets. Object distance and actual road width cannot be measured reliably by this uncalibrated single-camera prototype; those fields deliberately show unavailable. The road outline is illustrative, not a measured lane boundary.</p>
+  <p class="note">Camera HUD includes a motion meter based on frame-to-frame image changes and reports measured camera FPS when available. The app requests up to 240 FPS but iPhone Safari may only provide 30 or 60 FPS; 240 FPS slow-motion capture is not generally exposed to web apps. AI object detection runs separately at a lower rate. GPS speed may be delayed or inaccurate. Object distance and road width are not measured.</p>
   <div class="actions"><button class="secondary" id="sound">TEST SOUND</button><button class="secondary" id="voice">TEST VOICE</button></div>
 </section>
 <footer>ROADGUARD AI is an experimental driver-assistance prototype, not a safety device. It can miss or misclassify objects. Do not rely on it for braking, steering, or collision avoidance. Use the vehicle's factory safety systems and obey traffic laws.</footer>
@@ -99,7 +135,48 @@ let stream=null, model=null, running=false, raf=null, lastAlert=0, previous=new 
 const relevant=new Set(['person','car','truck','bus','motorcycle','bicycle','dog','cat','horse','cow','sheep','bird']);
 const vehicles=new Set(['car','truck','bus','motorcycle','bicycle']);
 const classNames={person:'PERSON',car:'CAR',truck:'TRUCK',bus:'BUS',motorcycle:'MOTORCYCLE',bicycle:'BICYCLE',dog:'DOG',cat:'CAT',horse:'HORSE',cow:'COW',sheep:'SHEEP',bird:'BIRD'};
-let detecting=false,lastFrame=0,gpsWatch=null,lastGpsPosition=null;
+let detecting=false,lastFrame=0,gpsWatch=null,lastGpsPosition=null,tracks=[],nextTrackId=1,personFocalPx=null,personCalibrationKey='';
+let calibrationRun=null,appearanceCanvas=null,appearanceCtx=null;
+let imuEnabled=false,lastImuAt=0,imuShake=0;
+let motionCanvas=null,motionCtx=null,previousGray=null,motionSamples=0,motionWindowStart=0,measuredFps=0;
+function setupMotion(){motionCanvas=document.createElement('canvas');motionCanvas.width=80;motionCanvas.height=45;motionCtx=motionCanvas.getContext('2d',{willReadFrequently:true});previousGray=null;motionSamples=0;motionWindowStart=performance.now();measuredFps=0;}
+function median(values){const a=Array.from(values).sort((x,y)=>x-y);return a[Math.floor(a.length/2)]||0;}
+function measureMotionFrame(){
+ if(!running||!video.videoWidth||!motionCtx)return;
+ motionCtx.drawImage(video,0,0,80,45);
+ const d=motionCtx.getImageData(0,0,80,45).data,gray=new Uint8Array(80*45);
+ for(let i=0,j=0;i<d.length;i+=4,j++)gray[j]=(d[i]*3+d[i+1]*4+d[i+2])/8;
+ let pct=0;const avgLight=Math.round(gray.reduce((a,b)=>a+b,0)/gray.length);$('lightLevel').textContent=avgLight<35?'LOW':avgLight<85?'DIM':avgLight<160?'OK':'BRIGHT';$('lightLevel').style.color=avgLight<35?'#ff515b':'#32d583';
+ if(previousGray){
+  const deltas=[];for(let i=0;i<gray.length;i++)deltas.push(gray[i]-previousGray[i]);
+  const brightnessDelta=median(deltas);
+  let bestShift=[0,0],bestScore=1e9;
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+   let sum=0,n=0;
+   for(let y=3;y<42;y++)for(let x=3;x<77;x++){
+    const xx=x+dx,yy=y+dy;if(xx<0||xx>=80||yy<0||yy>=45)continue;
+    sum+=Math.abs(gray[y*80+x]-(previousGray[yy*80+xx]+brightnessDelta));n++;
+   }
+   const score=sum/Math.max(1,n);if(score<bestScore){bestScore=score;bestShift=[dx,dy];}
+  }
+  let changed=0,total=0;const [dx,dy]=bestShift;
+  for(let y=3;y<42;y++)for(let x=3;x<77;x++){
+   if(Math.abs(gray[y*80+x]-(previousGray[(y+dy)*80+(x+dx)]+brightnessDelta))>32)changed++;
+   total++;
+  }
+  pct=Math.min(100,Math.round(changed/total*100*2));
+ }
+ previousGray=gray;$('motionLevel').textContent=pct+'%';$('motionBar').style.width=pct+'%';
+ $('motionLevel').style.color=pct>22?'#f5b942':'#32d583';
+ motionSamples++;const now=performance.now();
+ if(now-motionWindowStart>=1000){measuredFps=Math.round(motionSamples*1000/(now-motionWindowStart));$('captureFps').textContent=measuredFps;motionSamples=0;motionWindowStart=now;}
+}
+function motionLoop(){
+ if(!running)return;
+ measureMotionFrame();
+ if(video.requestVideoFrameCallback){video.requestVideoFrameCallback(()=>motionLoop())}
+ else {requestAnimationFrame(motionLoop)}
+}
 function startGPS(){
  if(!('geolocation' in navigator)){$('gpsSpeed').textContent='N/A';return}
  if(gpsWatch!==null)return;
@@ -120,37 +197,199 @@ function stopGPS(){if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch
 function say(t){if(!('speechSynthesis'in window))return; speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}
 function beep(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const a=new AC(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.setValueAtTime(.001,a.currentTime);g.gain.exponentialRampToValueAtTime(.18,a.currentTime+.02);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.22);o.start();o.stop(a.currentTime+.24);setTimeout(()=>a.close(),400)}catch(e){}}
 function setRisk(level,title,desc){$('riskTitle').textContent=title;$('riskText').textContent=desc;$('riskTitle').style.color=level==='red'?'#ff515b':level==='amber'?'#f5b942':'#32d583';$('riskDot').style.background=level==='red'?'#ff515b':level==='amber'?'#f5b942':'#32d583';$('riskDot').style.color=$('riskDot').style.background}
-function resize(){const w=video.videoWidth||640,h=video.videoHeight||480;canvas.width=w;canvas.height=h}
-function riskFor(p){const [x,y,w,h]=p.bbox;const area=w*h/(canvas.width*canvas.height);const cx=(x+w/2)/canvas.width;const bottom=(y+h)/canvas.height;const central=cx>.25&&cx<.75;return (area>.19&&bottom>.72&&central)?'red':(area>.09&&bottom>.58&&central)?'amber':'green'}
-function draw(pred){$('objectRange').textContent='N/A';$('roadWidth').textContent='CALIBRATE';ctx.clearRect(0,0,canvas.width,canvas.height);let visible=pred.filter(p=>relevant.has(p.class)&&p.score>.55);let people=0,veh=0,rows=[],highest='green';
- for(const p of visible){const [x,y,w,h]=p.bbox;const r=riskFor(p);if(r==='red'||(r==='amber'&&highest==='green'))highest=r;if(p.class==='person')people++;if(vehicles.has(p.class))veh++;
+function resize(){const w=video.videoWidth||640,h=video.videoHeight||480;canvas.width=w;canvas.height=h;if(personCalibrationKey&&personCalibrationKey!==(w+'x'+h)){personFocalPx=null;personCalibrationKey='';$('calibrationStatus').textContent='Camera resolution changed. Recalibrate person range.';}}
+function visualZone(p){const [x,y,w,h]=p.bbox;const area=w*h/(canvas.width*canvas.height);const cx=(x+w/2)/canvas.width;const bottom=(y+h)/canvas.height;const central=cx>.25&&cx<.75;return (area>.19&&bottom>.72&&central)?'red':(area>.09&&bottom>.58&&central)?'amber':'green'}
+function boxIoU(a,b){
+ const [ax,ay,aw,ah]=a,[bx,by,bw,bh]=b;
+ const x1=Math.max(ax,bx),y1=Math.max(ay,by),x2=Math.min(ax+aw,bx+bw),y2=Math.min(ay+ah,by+bh);
+ const inter=Math.max(0,x2-x1)*Math.max(0,y2-y1);
+ return inter/Math.max(1,aw*ah+bw*bh-inter);
+}
+function appearanceFeature(box){
+ try{
+  if(!appearanceCanvas){appearanceCanvas=document.createElement('canvas');appearanceCanvas.width=4;appearanceCanvas.height=4;appearanceCtx=appearanceCanvas.getContext('2d',{willReadFrequently:true});}
+  const [x,y,w,h]=box;
+  appearanceCtx.drawImage(video,Math.max(0,x),Math.max(0,y),Math.max(1,w),Math.max(1,h),0,0,4,4);
+  const d=appearanceCtx.getImageData(0,0,4,4).data, f=[];
+  for(let i=0;i<d.length;i+=4){const sum=d[i]+d[i+1]+d[i+2]+1;f.push(d[i]/sum,d[i+1]/sum,d[i+2]/sum);}
+  return f;
+ }catch(e){return null;}
+}
+function featureDistance(a,b){
+ if(!a||!b||a.length!==b.length)return .5;
+ let sum=0;for(let i=0;i<a.length;i++)sum+=Math.abs(a[i]-b[i]);
+ return sum/a.length;
+}
+function predictTrack(t){
+ const [x,y,w,h]=t.bbox;
+ const dt=Math.max(0,Math.min(1.5,(performance.now()-t.lastSeen)/1000));
+ return [x+t.vxps*dt,y+t.vyps*dt,w+t.vwps*dt,h+t.vhps*dt];
+}
+function assignTrackIds(items){
+ for(const t of tracks)t.missed++;
+ const detections=items.map(p=>({p,box:p.bbox.slice(),cx:p.bbox[0]+p.bbox[2]/2,cy:p.bbox[1]+p.bbox[3]/2,feat:appearanceFeature(p.bbox)}));
+ const candidates=[];
+ for(const t of tracks){
+  if(t.missed>15)continue;
+  const predicted=predictTrack(t);
+  for(let j=0;j<detections.length;j++){
+   const d=detections[j];if(t.cls!==d.p.class)continue;
+   const overlap=boxIoU(predicted,d.box);
+   const pcx=predicted[0]+predicted[2]/2,pcy=predicted[1]+predicted[3]/2;
+   const scale=Math.max(45,Math.hypot(predicted[2],predicted[3])*.85);
+   const centerDist=Math.hypot(d.cx-pcx,d.cy-pcy)/scale;
+   const sizeRatio=Math.abs(Math.log((d.box[2]*d.box[3]+1)/(predicted[2]*predicted[3]+1)));
+   const app=featureDistance(t.feature,d.feat);
+   const gate=centerDist < (t.missed>0?2.8:1.8) && sizeRatio<1.15;
+   if(gate){
+    const cost=.42*(1-overlap)+.30*Math.min(1,centerDist/2.8)+.13*Math.min(1,sizeRatio/1.15)+.15*Math.min(1,app);
+    candidates.push({t,j,cost});
+   }
+  }
+ }
+ // Global lowest-cost assignment prevents detection-order greedy ID swaps.
+ candidates.sort((a,b)=>a.cost-b.cost);
+ const usedTracks=new Set(),usedDetections=new Set();
+ for(const c of candidates){
+  if(c.cost>.78||usedTracks.has(c.t.id)||usedDetections.has(c.j))continue;
+  const t=c.t,d=detections[c.j],old=t.bbox.slice(),alpha=.52,now=performance.now();
+  const next=old.map((v,i)=>v*(1-alpha)+d.box[i]*alpha);
+  const oldCx=old[0]+old[2]/2,oldCy=old[1]+old[3]/2,newCx=next[0]+next[2]/2,newCy=next[1]+next[3]/2;
+  const dt=Math.max(.04,(now-(t.lastSeen||now))/1000);
+  t.vxps=.65*t.vxps+.35*(newCx-oldCx)/dt;t.vyps=.65*t.vyps+.35*(newCy-oldCy)/dt;
+  t.vwps=.65*t.vwps+.35*(next[2]-old[2])/dt;t.vhps=.65*t.vhps+.35*(next[3]-old[3])/dt;
+  t.bbox=next;t.feature=d.feat||t.feature;t.cx=newCx;t.cy=newCy;t.hits++;t.missed=0;t.lastSeen=now;
+  d.p.trackId=t.id;d.p.stableHits=t.hits;d.p.missedFrames=0;d.p.bbox=next.slice();
+  usedTracks.add(t.id);usedDetections.add(c.j);
+ }
+ for(let j=0;j<detections.length;j++){
+  if(usedDetections.has(j))continue;
+  const d=detections[j],p=d.p,id=nextTrackId++;
+  const t={id,cls:p.class,bbox:d.box.slice(),cx:d.cx,cy:d.cy,vxps:0,vyps:0,vwps:0,vhps:0,lastSeen:performance.now(),feature:d.feat,hits:1,missed:0,range:null};
+  tracks.push(t);p.trackId=id;p.stableHits=1;p.missedFrames=0;p.bbox=d.box.slice();
+ }
+ tracks=tracks.filter(t=>t.missed<=15);
+}
+function medianValue(values){
+ const a=values.slice().sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:null;
+}
+function enableMotionSensors(){
+ const D=window.DeviceMotionEvent;
+ if(!D){$('imuState').textContent='N/A';return}
+ const attach=()=>{
+  window.addEventListener('devicemotion',onDeviceMotion,{passive:true});
+  imuEnabled=true;$('imuState').textContent='ACTIVE';
+ };
+ if(typeof D.requestPermission==='function'){
+  D.requestPermission().then(v=>{if(v==='granted')attach();else $('imuState').textContent='DENIED'}).catch(()=>{$('imuState').textContent='DENIED'});
+ }else attach();
+}
+function onDeviceMotion(e){
+ const a=e.accelerationIncludingGravity||e.acceleration;
+ if(!a)return;
+ const mag=Math.sqrt((a.x||0)**2+(a.y||0)**2+(a.z||0)**2);
+ const now=performance.now();lastImuAt=now;
+ // Approximate shake indicator only; not camera stabilization or vehicle dynamics.
+ imuShake=Math.max(0,Math.min(99,Math.round(Math.abs(mag-9.81)*8)));
+ $('imuState').textContent=imuShake>28?'SHAKE':'ACTIVE';
+ $('imuState').style.color=imuShake>28?'#f5b942':'#32d583';
+}
+function drawPredictionBrain(visible){
+ const now=performance.now();
+ let occlusionZones=0;
+ for(const t of tracks){
+  if(t.missed>0||t.hits<3)continue;
+  const [x,y,w,h]=t.bbox,cx=x+w/2,cy=y+h/2;
+  // One-second image-plane extrapolation; not world coordinates or collision prediction.
+  const px=cx+t.vxps,py=cy+t.vyps;
+  if(Number.isFinite(px)&&Number.isFinite(py)&&Math.hypot(t.vxps,t.vyps)>12){
+   ctx.save();ctx.strokeStyle='#65d8ff';ctx.fillStyle='#65d8ff';ctx.lineWidth=Math.max(2,canvas.width/700);
+   ctx.setLineDash([8,7]);ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(px,py);ctx.stroke();
+   ctx.setLineDash([]);ctx.beginPath();ctx.arc(px,py,Math.max(5,canvas.width/150),0,Math.PI*2);ctx.stroke();
+   ctx.font=`600 ${Math.max(10,canvas.width/100)}px -apple-system,sans-serif`;
+   ctx.fillText('1s path · #'+t.id,px+7,py-7);ctx.restore();
+  }
+ }
+ // Flag image regions potentially obscured by large foreground detections.
+ // These are uncertain 2D image masks, not detections behind the obstruction.
+ for(const p of visible){
+  if(!['car','truck','bus'].includes(p.class))continue;
+  const [x,y,w,h]=p.bbox;
+  if(w*h < canvas.width*canvas.height*.025)continue;
+  const zx=Math.max(0,x-w*.18),zy=Math.min(canvas.height-1,y+h*.55),zw=Math.min(canvas.width-zx,w*1.36),zh=Math.min(canvas.height-zy,h*.75);
+  if(zw<12||zh<12)continue;
+  occlusionZones++;
+  ctx.save();ctx.fillStyle='rgba(245,185,66,.10)';ctx.strokeStyle='rgba(245,185,66,.8)';
+  ctx.lineWidth=Math.max(1,canvas.width/1000);ctx.setLineDash([6,6]);ctx.fillRect(zx,zy,zw,zh);ctx.strokeRect(zx,zy,zw,zh);
+  ctx.fillStyle='#ffd166';ctx.font=`600 ${Math.max(9,canvas.width/110)}px -apple-system,sans-serif`;
+  ctx.fillText('OCCLUDED VIEW · UNKNOWN',zx+4,Math.max(12,zy+14));ctx.restore();
+ }
+ const note=$('predictionNote');
+ if(note)note.textContent=`1s IMAGE-PATH PREVIEW · ${occlusionZones} possible occlusion zone(s) · hidden objects NOT detected`;
+}
+function draw(pred){lastPred=pred;$('roadWidth').textContent='CAL.';ctx.clearRect(0,0,canvas.width,canvas.height);let visible=pred.filter(p=>relevant.has(p.class)&&p.score>.60);assignTrackIds(visible);let people=0,veh=0,rows=[],highest='green';
+ if(calibrationRun){
+  const c=visible.filter(p=>p.class==='person'&&p.bbox[3]>45).sort((a,b)=>b.bbox[3]-a.bbox[3])[0];
+  if(c)calibrationRun.samples.push(c.bbox[3]);
+  $('calibrationProgress').textContent='Calibration samples: '+calibrationRun.samples.length+' / 15';
+  if(calibrationRun.samples.length>=15){
+   const med=medianValue(calibrationRun.samples.slice(-15));
+   personFocalPx=med*calibrationRun.distance/calibrationRun.height;
+   personCalibrationKey=video.videoWidth+'x'+video.videoHeight;
+   calibrationRun=null;
+   $('calibrationStatus').textContent='Multi-frame calibration saved for '+personCalibrationKey+'. Keep zoom, camera position and orientation fixed.';
+  }
+ }
+ let personCandidates=visible.filter(p=>p.class==='person'&&p.bbox[3]>20);
+ for(const p of visible){const [x,y,w,h]=p.bbox;const r=visualZone(p);if(r==='red'||(r==='amber'&&highest==='green'))highest=r;if(p.class==='person')people++;if(vehicles.has(p.class))veh++;
  const color=r==='red'?'#ff515b':r==='amber'?'#f5b942':'#32d583';
  ctx.strokeStyle=color;ctx.lineWidth=Math.max(1.5,canvas.width/900);ctx.strokeRect(x,y,w,h);
- ctx.fillStyle=color;const label=(classNames[p.class]||p.class.toUpperCase())+' '+Math.round(p.score*100)+'%';ctx.font=`600 ${Math.max(10,canvas.width/85)}px -apple-system,sans-serif`;const tw=ctx.measureText(label).width;const labelH=Math.max(17,canvas.width/55);ctx.fillRect(x,Math.max(0,y-labelH),tw+8,labelH);ctx.fillStyle='#061018';ctx.fillText(label,x+4,Math.max(12,y-5));
- rows.push({name:p.class,confidence:Math.round(p.score*100),risk:r});
+ ctx.fillStyle=color;const track=tracks.find(t=>t.id===p.trackId);
+ let rangeM=(p.class==='person'&&personFocalPx)?(personFocalPx*Number($('personHeight').value||1.70)/Math.max(1,p.bbox[3])):null;
+ if(rangeM!==null&&track){track.range=track.range===null?rangeM:(.65*track.range+.35*rangeM);rangeM=track.range;}
+ const rangeText=rangeM!==null?' ~'+rangeM.toFixed(1)+'m ±30%':'';
+ const label=(classNames[p.class]||p.class.toUpperCase())+' #'+p.trackId+(p.stableHits>=3?' LOCK':'')+rangeText+' '+Math.round(p.score*100)+'%';ctx.font=`600 ${Math.max(10,canvas.width/85)}px -apple-system,sans-serif`;const tw=ctx.measureText(label).width;const labelH=Math.max(17,canvas.width/55);ctx.fillRect(x,Math.max(0,y-labelH),tw+8,labelH);ctx.fillStyle='#061018';ctx.fillText(label,x+4,Math.max(12,y-5));
+ rows.push({name:p.class,track:p.trackId,confidence:Math.round(p.score*100),risk:r,range:rangeM!==null?rangeM.toFixed(1)+' m':'uncalibrated'});
  }
- $('count').textContent=visible.length;$('people').textContent=people;$('vehicles').textContent=veh;
- $('objects').innerHTML=rows.length?rows.map(o=>`<div class="obj"><span>${o.name} · ${o.confidence}%</span><span class="tag" style="color:${o.risk==='red'?'#ff515b':o.risk==='amber'?'#f5b942':'#32d583'}">${o.risk.toUpperCase()}</span></div>`).join(''):'<div class="note">No supported objects detected.</div>';
- if(highest==='red'){setRisk('red','CHECK OBJECT AHEAD','Large detection in the lower central camera view — verify visually.');if(Date.now()-lastAlert>2200){beep();lastAlert=Date.now()}}
- else if(highest==='amber'){setRisk('amber','OBJECT IN CAMERA PATH','Image-based heuristic only — check the road directly.');}
- else if(visible.length){setRisk('green','OBJECTS DETECTED','No high visual-risk heuristic triggered.')}
- else setRisk('green','ROAD VIEW ACTIVE','No supported objects currently detected.');
+ drawPredictionBrain(visible);
+ const closestPerson=personCandidates.sort((a,b)=>b.bbox[3]-a.bbox[3])[0];
+ const closestTrack=closestPerson?tracks.find(t=>t.id===closestPerson.trackId):null;
+ $('humanRange').textContent=personFocalPx&&closestPerson&&closestTrack&&closestTrack.range!==null?'~'+closestTrack.range.toFixed(1)+' m':'--';
+ $('count').textContent=visible.length;$('people').textContent=people;$('vehicles').textContent=veh;$('detectedCount').textContent=visible.length;
+ $('objects').innerHTML=rows.length?rows.map(o=>`<div class="obj"><span>${o.name} #${o.track} · ${o.confidence}% · ${o.range}</span><span class="tag" style="color:${o.risk==='red'?'#ff515b':o.risk==='amber'?'#f5b942':'#32d583'}">${o.risk.toUpperCase()}</span></div>`).join(''):'<div class="note">No supported objects detected.</div>';
+ if(highest==='red'){setRisk('red','VISUAL ATTENTION','Large central image detection. NOT a collision prediction.')}
+ else if(highest==='amber'){setRisk('amber','OBJECT IN VIEW','Image-position heuristic only. Verify surroundings.');}
+ else if(visible.length){setRisk('green','OBJECTS DETECTED','No visual-zone threshold triggered. Road is not confirmed clear.')}
+ else setRisk('green','ROAD VIEW ACTIVE','No supported objects currently detected. Road is not confirmed clear.');
 }
 async function loop(){if(!running||detecting)return;const now=performance.now();if(now-lastFrame<100){raf=setTimeout(loop,25);return;}lastFrame=now;if(video.readyState>=2){detecting=true;try{const pred=await model.detect(video);draw(pred)}catch(e){$('message').textContent='Detection error: '+e.message}finally{detecting=false}}raf=setTimeout(loop,20)}
+$('calibratePerson').onclick=()=>{
+ const h=Number($('personHeight').value),d=Number($('knownDistance').value);
+ if(!(h>=1&&h<=2.2&&d>=1&&d<=15)){$('calibrationStatus').textContent='Enter a valid height (1.0–2.2 m) and independently measured distance (1–15 m).';return;}
+ calibrationRun={height:h,distance:d,samples:[],started:performance.now()};
+ $('calibrationProgress').textContent='Calibration samples: 0 / 15';
+ $('calibrationStatus').textContent='Calibration collecting. Keep one full-body person still at the measured distance for about 2–4 seconds.';
+};
+$('clearPersonCalibration').onclick=()=>{calibrationRun=null;personFocalPx=null;personCalibrationKey='';$('calibrationProgress').textContent='Calibration samples: 0 / 15';$('humanRange').textContent='--';$('calibrationStatus').textContent='Not calibrated. Distance unavailable.';};
 $('start').onclick=async()=>{
  if(running)return;
  try{
- $('message').textContent='Requesting camera permission…';
- stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+ $('message').textContent='Requesting camera and motion-sensor permission…';enableMotionSensors();
+ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60,max:240}},audio:false});
  video.srcObject=stream;await video.play();resize();
  $('message').textContent='Loading object recognition model… This requires an internet connection.';
  if(!model){model=await cocoSsd.load({base:'lite_mobilenet_v2'})}
  $('connection').textContent='MODEL READY';$('connection').style.color='#32d583';
- running=true;$('message').textContent='Camera and AI active · GPS speed is an estimate.';startGPS();loop();
+ running=true;$('message').textContent='Camera and AI active · motion runs at the camera frame rate.';startGPS();setupMotion();
+ const track=stream.getVideoTracks()[0];const settings=track.getSettings?track.getSettings():{};
+ $('captureFps').textContent=settings.frameRate?Math.round(settings.frameRate):'--';
+ motionLoop();loop();
  }catch(e){$('message').textContent='Could not start: '+e.message+'. Use Safari over HTTPS, allow camera access, and check your internet connection.';if(stream)stream.getTracks().forEach(t=>t.stop());stream=null}
 };
-$('stop').onclick=()=>{running=false;if(raf)cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;stopGPS();video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);setRisk('green','SYSTEM STANDBY','Camera stopped.');$('message').textContent='Camera stopped.';$('connection').textContent=model?'MODEL READY':'MODEL OFFLINE'};
-$('fullscreen').onclick=async()=>{document.body.classList.toggle('camera-full');$('fullscreen').textContent=document.body.classList.contains('camera-full')?'EXIT FULL':'FULL SCREEN';try{if(document.body.classList.contains('camera-full')&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}};
+$('stop').onclick=()=>{running=false;if(raf)cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;stopGPS();window.removeEventListener('devicemotion',onDeviceMotion);imuEnabled=false;tracks=[];previousGray=null;$('motionLevel').textContent='0%';$('motionBar').style.width='0%';$('captureFps').textContent='--';video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);setRisk('green','SYSTEM STANDBY','Camera stopped.');$('message').textContent='Camera stopped.';$('connection').textContent=model?'MODEL READY':'MODEL OFFLINE'};
+function setCameraFull(on){document.body.classList.toggle('camera-full',on);$('fullscreen').textContent=on?'EXIT FULLSCREEN':'FULL SCREEN';$('fullscreen').setAttribute('aria-pressed',on?'true':'false');}
+$('fullscreen').onclick=()=>setCameraFull(!document.body.classList.contains('camera-full'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('camera-full'))setCameraFull(false)});
 $('sound').onclick=beep;$('voice').onclick=()=>say('Roadguard AI audio test. Please keep your eyes on the road.');
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running){/* Browser may suspend processing in background. */$('message').textContent='Safari is in the background; camera detection may pause.'}});
 </script>

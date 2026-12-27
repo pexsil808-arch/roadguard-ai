@@ -67,7 +67,7 @@ footer{color:var(--muted);font-size:11px;line-height:1.5;margin:14px 2px}
 </head>
 <body>
 <main>
-<header><div><h1>ROADGUARD <span style="color:#32d583">AI</span></h1><div class="sub">SAFARI EDITION · PROTOTYPE 014</div></div><div class="pill" id="connection">MODEL OFFLINE</div></header>
+<header><div><h1>ROADGUARD <span style="color:#32d583">AI</span></h1><div class="sub">SAFARI EDITION · PROTOTYPE 015</div></div><div class="pill" id="connection">MODEL OFFLINE</div></header>
 
 <section class="panel camera-panel">
   <div class="status"><div><strong id="riskTitle">SYSTEM STANDBY</strong><small id="riskText">Start the camera to begin visual detection.</small><span class="safety-banner">EXPERIMENTAL · NOT A SAFETY DEVICE</span></div><div><span class="dot" id="riskDot"></span></div></div>
@@ -374,22 +374,49 @@ const HAND_BONES=[
  [9,13],[13,14],[14,15],[15,16],
  [13,17],[17,18],[18,19],[19,20],[0,17]
 ];
-let smoothedHands=[];
-function drawHandSkeleton(results){
- if(!running||!results)return;
+let handTargets=[],handSmooth=[],handVel=[],handLastUpdate=0,handRenderRaf=0,handSeenAt=0;
+function acceptHandResults(results){
+ if(!running)return;
  const list=results.multiHandLandmarks||[];
  lastHandCount=list.length;
+ if(!list.length){handTargets=[];return;}
+ // One-hand mode: keep the strongest/first MediaPipe hand and preserve its 21-point topology.
+ const raw=list[0];
+ const now=performance.now();
+ handTargets=raw.map((p,i)=>({x:p.x,y:p.y,z:p.z||0}));
+ handLastUpdate=now;handSeenAt=now;
+}
+function renderHandFrame(){
+ if(!running)return;
+ const now=performance.now();
  handCtx.clearRect(0,0,handCanvas.width,handCanvas.height);
- const next=[];
- for(let n=0;n<list.length;n++){
-  const raw=list[n],prev=smoothedHands[n];
-  const pts=raw.map((p,i)=>prev&&prev[i]?{
-   x:prev[i].x*.42+p.x*.58,y:prev[i].y*.42+p.y*.58,z:(prev[i].z||0)*.42+(p.z||0)*.58
-  }:{x:p.x,y:p.y,z:p.z||0});
-  next.push(pts);
+ if(handTargets.length===21 && now-handSeenAt<260){
+  const dt=Math.max(.001,Math.min(.05,(now-(handLastUpdate||now))/1000));
+  const move=handSmooth.length?Math.hypot(handTargets[0].x-handSmooth[0].x,handTargets[0].y-handSmooth[0].y):0;
+  // Adaptive smoothing: stable when still, more responsive during quick side-to-side movement.
+  const alpha=Math.min(.82,Math.max(.24,.24+move*5.5));
+  const lead=Math.min(.045,dt*.75);
+  if(!handSmooth.length){
+   handSmooth=handTargets.map(p=>({...p}));
+   handVel=handTargets.map(()=>({x:0,y:0,z:0}));
+  }else{
+   for(let i=0;i<21;i++){
+    const target=handTargets[i],current=handSmooth[i],vel=handVel[i];
+    const dx=target.x-current.x,dy=target.y-current.y,dz=target.z-current.z;
+    const oldX=current.x,oldY=current.y;
+    current.x+=dx*alpha;current.y+=dy*alpha;current.z+=dz*alpha;
+    const instantX=(current.x-oldX)/Math.max(.008,dt),instantY=(current.y-oldY)/Math.max(.008,dt);
+    vel.x=vel.x*.55+instantX*.45;vel.y=vel.y*.55+instantY*.45;
+   }
+  }
+  const pts=handSmooth.map((p,i)=>({
+   x:Math.max(0,Math.min(1,p.x+handVel[i].x*lead)),
+   y:Math.max(0,Math.min(1,p.y+handVel[i].y*lead)),
+   z:p.z
+  }));
   handCtx.save();handCtx.lineCap='round';handCtx.lineJoin='round';
   handCtx.strokeStyle='#00e5ff';handCtx.lineWidth=Math.max(2.5,handCanvas.width/320);
-  handCtx.shadowColor='#00d9ff';handCtx.shadowBlur=5;
+  handCtx.shadowColor='#00d9ff';handCtx.shadowBlur=4;
   for(const [a,b] of HAND_BONES){
    const p=pts[a],q=pts[b];handCtx.beginPath();
    handCtx.moveTo(p.x*handCanvas.width,p.y*handCanvas.height);
@@ -401,19 +428,29 @@ function drawHandSkeleton(results){
    handCtx.fillStyle=(i===0||[4,8,12,16,20].includes(i))?'#a6ff4d':'#ffffff';
    handCtx.arc(p.x*handCanvas.width,p.y*handCanvas.height,Math.max(2.5,handCanvas.width/450),0,Math.PI*2);handCtx.fill();
   }
-  const wrist=pts[0],side=results.multiHandedness?.[n]?.label||'HAND';
+  const wrist=pts[0],side='HAND LOCK';
   handCtx.font=`700 ${Math.max(12,handCanvas.width/85)}px -apple-system,sans-serif`;
-  handCtx.fillStyle='#00e5ff';handCtx.fillText(side+' SKELETON',wrist.x*handCanvas.width+10,Math.max(18,wrist.y*handCanvas.height-12));
+  handCtx.fillStyle='#00e5ff';
+  handCtx.fillText(side,wrist.x*handCanvas.width+10,Math.max(18,wrist.y*handCanvas.height-12));
+  // Horizontal lock guide follows the wrist so left/right movement is easy to read.
+  handCtx.strokeStyle='rgba(166,255,77,.8)';handCtx.lineWidth=Math.max(1.5,handCanvas.width/900);
+  handCtx.setLineDash([7,8]);handCtx.beginPath();
+  handCtx.moveTo(0,wrist.y*handCanvas.height);handCtx.lineTo(handCanvas.width,wrist.y*handCanvas.height);handCtx.stroke();
+  handCtx.setLineDash([]);handCtx.beginPath();
+  handCtx.arc(wrist.x*handCanvas.width,wrist.y*handCanvas.height,Math.max(13,handCanvas.width/55),0,Math.PI*2);handCtx.stroke();
   handCtx.restore();
+ }else if(now-handSeenAt>=260){
+  handSmooth=[];handVel=[];
  }
- smoothedHands=next;
  const note=$('predictionNote');
- if(note)note.textContent=list.length?'HAND SKELETON: '+list.length+' · 21 LANDMARKS':'HAND SKELETON: SEARCHING · show your hand';
+ if(note)note.textContent=(handTargets.length?'HAND LOCK · 21 LANDMARKS · SMOOTH TRACK':'HAND SKELETON: SEARCHING · show your hand');
+ handRenderRaf=requestAnimationFrame(renderHandFrame);
 }
+function drawHandSkeleton(results){acceptHandResults(results);}
 async function setupHands(){
  if(typeof Hands==='undefined')throw new Error('Hand model library did not load. Check internet connection.');
  hands=new Hands({locateFile:file=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+file});
- hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:.60,minTrackingConfidence:.55});
+ hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:.58,minTrackingConfidence:.62});
  hands.onResults(drawHandSkeleton);
  await hands.initialize();
 }
@@ -472,10 +509,10 @@ $('start').onclick=async()=>{
  running=true;$('message').textContent='Camera and AI active · motion runs at the camera frame rate.';startGPS();setupMotion();
  const track=stream.getVideoTracks()[0];const settings=track.getSettings?track.getSettings():{};
  $('captureFps').textContent=settings.frameRate?Math.round(settings.frameRate):'--';
- motionLoop();handLoop();objectLoop();
+ motionLoop();handLoop();objectLoop();if(!handRenderRaf)renderHandFrame();
  }catch(e){$('message').textContent='Could not start: '+e.message+'. Use Safari over HTTPS, allow camera access, and check your internet connection.';if(stream)stream.getTracks().forEach(t=>t.stop());stream=null}
 };
-$('stop').onclick=async()=>{running=false;if(raf)cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;stopGPS();if(hands){try{await hands.close()}catch(e){}hands=null;}handsBusy=false;lastHandCount=0;window.removeEventListener('devicemotion',onDeviceMotion);imuEnabled=false;tracks=[];smoothedHands=[];handCtx.clearRect(0,0,handCanvas.width,handCanvas.height);previousGray=null;$('motionLevel').textContent='0%';$('motionBar').style.width='0%';$('captureFps').textContent='--';video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);setRisk('green','SYSTEM STANDBY','Camera stopped.');$('message').textContent='Camera stopped.';$('connection').textContent=model?'MODEL READY':'MODEL OFFLINE'};
+$('stop').onclick=async()=>{running=false;if(raf)cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;stopGPS();if(hands){try{await hands.close()}catch(e){}hands=null;}handsBusy=false;lastHandCount=0;window.removeEventListener('devicemotion',onDeviceMotion);imuEnabled=false;tracks=[];handTargets=[];handSmooth=[];handVel=[];if(handRenderRaf)cancelAnimationFrame(handRenderRaf);handRenderRaf=0;handCtx.clearRect(0,0,handCanvas.width,handCanvas.height);previousGray=null;$('motionLevel').textContent='0%';$('motionBar').style.width='0%';$('captureFps').textContent='--';video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);setRisk('green','SYSTEM STANDBY','Camera stopped.');$('message').textContent='Camera stopped.';$('connection').textContent=model?'MODEL READY':'MODEL OFFLINE'};
 function setCameraFull(on){document.body.classList.toggle('camera-full',on);$('fullscreen').textContent=on?'EXIT FULLSCREEN':'FULL SCREEN';$('fullscreen').setAttribute('aria-pressed',on?'true':'false');}
 $('fullscreen').onclick=()=>setCameraFull(!document.body.classList.contains('camera-full'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('camera-full'))setCameraFull(false)});

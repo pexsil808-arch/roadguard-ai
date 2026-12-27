@@ -67,13 +67,13 @@ footer{color:var(--muted);font-size:11px;line-height:1.5;margin:14px 2px}
 </head>
 <body>
 <main>
-<header><div><h1>ROADGUARD <span style="color:#32d583">AI</span></h1><div class="sub">SAFARI EDITION · PROTOTYPE 011</div></div><div class="pill" id="connection">MODEL OFFLINE</div></header>
+<header><div><h1>ROADGUARD <span style="color:#32d583">AI</span></h1><div class="sub">SAFARI EDITION · PROTOTYPE 013</div></div><div class="pill" id="connection">MODEL OFFLINE</div></header>
 
 <section class="panel camera-panel">
   <div class="status"><div><strong id="riskTitle">SYSTEM STANDBY</strong><small id="riskText">Start the camera to begin visual detection.</small><span class="safety-banner">EXPERIMENTAL · NOT A SAFETY DEVICE</span></div><div><span class="dot" id="riskDot"></span></div></div>
-  <div class="videoWrap"><video id="video" autoplay muted playsinline></video><canvas id="overlay"></canvas>
+  <div class="videoWrap"><video id="video" autoplay muted playsinline></video><canvas id="overlay"></canvas><canvas id="handOverlay"></canvas>
     <div class="road-guide" aria-hidden="true"><svg viewBox="0 0 300 220" preserveAspectRatio="none"><path d="M0 220 L112 0 M300 220 L188 0" fill="none" stroke="#8da1b5" stroke-width="2" stroke-dasharray="7 8"/><path d="M150 220 L150 0" fill="none" stroke="#8da1b5" stroke-width="1" stroke-dasharray="5 12" opacity=".35"/></svg></div>
-    <div class="prediction-note" id="predictionNote">PREDICTION DEMO · visible-object paths only</div>
+    <div class="prediction-note" id="predictionNote">HAND SKELETON: WAITING · show your hand to the camera</div>
     <div class="telemetry">
       <div class="tile speed-card"><div class="value"><span id="gpsSpeed">--</span><span style="font-size:11px;color:#aab8c5"> km/h</span></div><div class="label">YOUR SPEED · GPS</div></div>
       <div class="sensor-stack">
@@ -128,10 +128,11 @@ footer{color:var(--muted);font-size:11px;line-height:1.5;margin:14px 2px}
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const video=$('video'), canvas=$('overlay'), ctx=canvas.getContext('2d');
-let stream=null, model=null, running=false, raf=null, lastAlert=0, previous=new Map(), lastPred=[];
+const video=$('video'), canvas=$('overlay'), ctx=canvas.getContext('2d'), handCanvas=$('handOverlay'), handCtx=handCanvas.getContext('2d');
+let stream=null, model=null, hands=null, running=false, raf=null, lastAlert=0, previous=new Map(), lastPred=[], handsBusy=false, lastHandCount=0;
 const relevant=new Set(['person','car','truck','bus','motorcycle','bicycle','dog','cat','horse','cow','sheep','bird']);
 const vehicles=new Set(['car','truck','bus','motorcycle','bicycle']);
 const classNames={person:'PERSON',car:'CAR',truck:'TRUCK',bus:'BUS',motorcycle:'MOTORCYCLE',bicycle:'BICYCLE',dog:'DOG',cat:'CAT',horse:'HORSE',cow:'COW',sheep:'SHEEP',bird:'BIRD'};
@@ -197,7 +198,7 @@ function stopGPS(){if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch
 function say(t){if(!('speechSynthesis'in window))return; speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}
 function beep(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const a=new AC(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.setValueAtTime(.001,a.currentTime);g.gain.exponentialRampToValueAtTime(.18,a.currentTime+.02);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.22);o.start();o.stop(a.currentTime+.24);setTimeout(()=>a.close(),400)}catch(e){}}
 function setRisk(level,title,desc){$('riskTitle').textContent=title;$('riskText').textContent=desc;$('riskTitle').style.color=level==='red'?'#ff515b':level==='amber'?'#f5b942':'#32d583';$('riskDot').style.background=level==='red'?'#ff515b':level==='amber'?'#f5b942':'#32d583';$('riskDot').style.color=$('riskDot').style.background}
-function resize(){const w=video.videoWidth||640,h=video.videoHeight||480;canvas.width=w;canvas.height=h;if(personCalibrationKey&&personCalibrationKey!==(w+'x'+h)){personFocalPx=null;personCalibrationKey='';$('calibrationStatus').textContent='Camera resolution changed. Recalibrate person range.';}}
+function resize(){const w=video.videoWidth||640,h=video.videoHeight||480;canvas.width=w;canvas.height=h;handCanvas.width=w;handCanvas.height=h;if(personCalibrationKey&&personCalibrationKey!==(w+'x'+h)){personFocalPx=null;personCalibrationKey='';$('calibrationStatus').textContent='Camera resolution changed. Recalibrate person range.';}}
 function visualZone(p){const [x,y,w,h]=p.bbox;const area=w*h/(canvas.width*canvas.height);const cx=(x+w/2)/canvas.width;const bottom=(y+h)/canvas.height;const central=cx>.25&&cx<.75;return (area>.19&&bottom>.72&&central)?'red':(area>.09&&bottom>.58&&central)?'amber':'green'}
 function boxIoU(a,b){
  const [ax,ay,aw,ah]=a,[bx,by,bw,bh]=b;
@@ -362,7 +363,81 @@ function draw(pred){lastPred=pred;$('roadWidth').textContent='CAL.';ctx.clearRec
  else if(visible.length){setRisk('green','OBJECTS DETECTED','No visual-zone threshold triggered. Road is not confirmed clear.')}
  else setRisk('green','ROAD VIEW ACTIVE','No supported objects currently detected. Road is not confirmed clear.');
 }
-async function loop(){if(!running||detecting)return;const now=performance.now();if(now-lastFrame<100){raf=setTimeout(loop,25);return;}lastFrame=now;if(video.readyState>=2){detecting=true;try{const pred=await model.detect(video);draw(pred)}catch(e){$('message').textContent='Detection error: '+e.message}finally{detecting=false}}raf=setTimeout(loop,20)}
+
+const HAND_BONES=[
+ [0,1],[1,2],[2,3],[3,4],
+ [0,5],[5,6],[6,7],[7,8],
+ [5,9],[9,10],[10,11],[11,12],
+ [9,13],[13,14],[14,15],[15,16],
+ [13,17],[17,18],[18,19],[19,20],[0,17]
+];
+let smoothedHands=[];
+function drawHandSkeleton(results){
+ if(!running||!results)return;
+ const list=results.multiHandLandmarks||[];
+ lastHandCount=list.length;
+ handCtx.clearRect(0,0,handCanvas.width,handCanvas.height);
+ const next=[];
+ for(let n=0;n<list.length;n++){
+  const raw=list[n],prev=smoothedHands[n];
+  const pts=raw.map((p,i)=>prev&&prev[i]?{
+   x:prev[i].x*.42+p.x*.58,y:prev[i].y*.42+p.y*.58,z:(prev[i].z||0)*.42+(p.z||0)*.58
+  }:{x:p.x,y:p.y,z:p.z||0});
+  next.push(pts);
+  handCtx.save();handCtx.lineCap='round';handCtx.lineJoin='round';
+  handCtx.strokeStyle='#00e5ff';handCtx.lineWidth=Math.max(2.5,handCanvas.width/320);
+  handCtx.shadowColor='#00d9ff';handCtx.shadowBlur=5;
+  for(const [a,b] of HAND_BONES){
+   const p=pts[a],q=pts[b];handCtx.beginPath();
+   handCtx.moveTo(p.x*handCanvas.width,p.y*handCanvas.height);
+   handCtx.lineTo(q.x*handCanvas.width,q.y*handCanvas.height);handCtx.stroke();
+  }
+  handCtx.shadowBlur=0;
+  for(let i=0;i<pts.length;i++){
+   const p=pts[i];handCtx.beginPath();
+   handCtx.fillStyle=(i===0||[4,8,12,16,20].includes(i))?'#a6ff4d':'#ffffff';
+   handCtx.arc(p.x*handCanvas.width,p.y*handCanvas.height,Math.max(2.5,handCanvas.width/450),0,Math.PI*2);handCtx.fill();
+  }
+  const wrist=pts[0],side=results.multiHandedness?.[n]?.label||'HAND';
+  handCtx.font=`700 ${Math.max(12,handCanvas.width/85)}px -apple-system,sans-serif`;
+  handCtx.fillStyle='#00e5ff';handCtx.fillText(side+' SKELETON',wrist.x*handCanvas.width+10,Math.max(18,wrist.y*handCanvas.height-12));
+  handCtx.restore();
+ }
+ smoothedHands=next;
+ const note=$('predictionNote');
+ if(note)note.textContent=list.length?'HAND SKELETON: '+list.length+' · 21 LANDMARKS':'HAND SKELETON: SEARCHING · show your hand';
+}
+async function setupHands(){
+ if(typeof Hands==='undefined')throw new Error('Hand model library did not load. Check internet connection.');
+ hands=new Hands({locateFile:file=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+file});
+ hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:.60,minTrackingConfidence:.55});
+ hands.onResults(drawHandSkeleton);
+ await hands.initialize();
+}
+
+let handLoopBusy=false,objectLoopBusy=false,lastHandInfer=0,lastObjectInfer=0;
+async function handLoop(){
+ if(!running)return;
+ const now=performance.now();
+ if(hands&&!handLoopBusy&&video.readyState>=2&&now-lastHandInfer>=85){
+  handLoopBusy=true;lastHandInfer=now;
+  try{await hands.send({image:video})}
+  catch(e){$('message').textContent='Hand tracking error: '+e.message}
+  finally{handLoopBusy=false}
+ }
+ setTimeout(handLoop,16);
+}
+async function objectLoop(){
+ if(!running)return;
+ const now=performance.now();
+ if(model&&!objectLoopBusy&&video.readyState>=2&&now-lastObjectInfer>=400){
+  objectLoopBusy=true;lastObjectInfer=now;
+  try{const pred=await model.detect(video);draw(pred)}
+  catch(e){$('message').textContent='Detection error: '+e.message}
+  finally{objectLoopBusy=false}
+ }
+ setTimeout(objectLoop,35);
+}
 $('calibratePerson').onclick=()=>{
  const h=Number($('personHeight').value),d=Number($('knownDistance').value);
  if(!(h>=1&&h<=2.2&&d>=1&&d<=15)){$('calibrationStatus').textContent='Enter a valid height (1.0–2.2 m) and independently measured distance (1–15 m).';return;}
@@ -375,18 +450,18 @@ $('start').onclick=async()=>{
  if(running)return;
  try{
  $('message').textContent='Requesting camera and motion-sensor permission…';enableMotionSensors();
- stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60,max:240}},audio:false});
+ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480},frameRate:{ideal:30,max:30}},audio:false});
  video.srcObject=stream;await video.play();resize();
  $('message').textContent='Loading object recognition model… This requires an internet connection.';
- if(!model){model=await cocoSsd.load({base:'lite_mobilenet_v2'})}
+ if(!model){model=await cocoSsd.load({base:'lite_mobilenet_v2'})}if(!hands){$('message').textContent='Loading hand skeleton model…';await setupHands()}
  $('connection').textContent='MODEL READY';$('connection').style.color='#32d583';
  running=true;$('message').textContent='Camera and AI active · motion runs at the camera frame rate.';startGPS();setupMotion();
  const track=stream.getVideoTracks()[0];const settings=track.getSettings?track.getSettings():{};
  $('captureFps').textContent=settings.frameRate?Math.round(settings.frameRate):'--';
- motionLoop();loop();
+ motionLoop();handLoop();objectLoop();
  }catch(e){$('message').textContent='Could not start: '+e.message+'. Use Safari over HTTPS, allow camera access, and check your internet connection.';if(stream)stream.getTracks().forEach(t=>t.stop());stream=null}
 };
-$('stop').onclick=()=>{running=false;if(raf)cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;stopGPS();window.removeEventListener('devicemotion',onDeviceMotion);imuEnabled=false;tracks=[];previousGray=null;$('motionLevel').textContent='0%';$('motionBar').style.width='0%';$('captureFps').textContent='--';video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);setRisk('green','SYSTEM STANDBY','Camera stopped.');$('message').textContent='Camera stopped.';$('connection').textContent=model?'MODEL READY':'MODEL OFFLINE'};
+$('stop').onclick=async()=>{running=false;if(raf)cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;stopGPS();if(hands){try{await hands.close()}catch(e){}hands=null;}handsBusy=false;lastHandCount=0;window.removeEventListener('devicemotion',onDeviceMotion);imuEnabled=false;tracks=[];smoothedHands=[];handCtx.clearRect(0,0,handCanvas.width,handCanvas.height);previousGray=null;$('motionLevel').textContent='0%';$('motionBar').style.width='0%';$('captureFps').textContent='--';video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);setRisk('green','SYSTEM STANDBY','Camera stopped.');$('message').textContent='Camera stopped.';$('connection').textContent=model?'MODEL READY':'MODEL OFFLINE'};
 function setCameraFull(on){document.body.classList.toggle('camera-full',on);$('fullscreen').textContent=on?'EXIT FULLSCREEN':'FULL SCREEN';$('fullscreen').setAttribute('aria-pressed',on?'true':'false');}
 $('fullscreen').onclick=()=>setCameraFull(!document.body.classList.contains('camera-full'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('camera-full'))setCameraFull(false)});

@@ -67,7 +67,7 @@ footer{color:var(--muted);font-size:11px;line-height:1.5;margin:14px 2px}
 </head>
 <body>
 <main>
-<header><div><h1>ROADGUARD <span style="color:#32d583">AI</span></h1><div class="sub">SAFARI EDITION · PROTOTYPE 013</div></div><div class="pill" id="connection">MODEL OFFLINE</div></header>
+<header><div><h1>ROADGUARD <span style="color:#32d583">AI</span></h1><div class="sub">SAFARI EDITION · PROTOTYPE 014</div></div><div class="pill" id="connection">MODEL OFFLINE</div></header>
 
 <section class="panel camera-panel">
   <div class="status"><div><strong id="riskTitle">SYSTEM STANDBY</strong><small id="riskText">Start the camera to begin visual detection.</small><span class="safety-banner">EXPERIMENTAL · NOT A SAFETY DEVICE</span></div><div><span class="dot" id="riskDot"></span></div></div>
@@ -132,6 +132,9 @@ footer{color:var(--muted);font-size:11px;line-height:1.5;margin:14px 2px}
 <script>
 const $=id=>document.getElementById(id);
 const video=$('video'), canvas=$('overlay'), ctx=canvas.getContext('2d'), handCanvas=$('handOverlay'), handCtx=handCanvas.getContext('2d');
+const inferenceCanvas=document.createElement('canvas');
+inferenceCanvas.width=1280;inferenceCanvas.height=720;
+const inferenceCtx=inferenceCanvas.getContext('2d',{alpha:false});
 let stream=null, model=null, hands=null, running=false, raf=null, lastAlert=0, previous=new Map(), lastPred=[], handsBusy=false, lastHandCount=0;
 const relevant=new Set(['person','car','truck','bus','motorcycle','bicycle','dog','cat','horse','cow','sheep','bird']);
 const vehicles=new Set(['car','truck','bus','motorcycle','bicycle']);
@@ -415,13 +418,18 @@ async function setupHands(){
  await hands.initialize();
 }
 
+function prepareInferenceFrame(){
+ if(!video.videoWidth||!video.videoHeight)return false;
+ inferenceCtx.drawImage(video,0,0,inferenceCanvas.width,inferenceCanvas.height);
+ return true;
+}
 let handLoopBusy=false,objectLoopBusy=false,lastHandInfer=0,lastObjectInfer=0;
 async function handLoop(){
  if(!running)return;
  const now=performance.now();
- if(hands&&!handLoopBusy&&video.readyState>=2&&now-lastHandInfer>=85){
+ if(hands&&!handLoopBusy&&video.readyState>=2&&now-lastHandInfer>=70){
   handLoopBusy=true;lastHandInfer=now;
-  try{await hands.send({image:video})}
+  try{if(prepareInferenceFrame())await hands.send({image:inferenceCanvas})}
   catch(e){$('message').textContent='Hand tracking error: '+e.message}
   finally{handLoopBusy=false}
  }
@@ -430,9 +438,14 @@ async function handLoop(){
 async function objectLoop(){
  if(!running)return;
  const now=performance.now();
- if(model&&!objectLoopBusy&&video.readyState>=2&&now-lastObjectInfer>=400){
+ if(model&&!objectLoopBusy&&video.readyState>=2&&now-lastObjectInfer>=350){
   objectLoopBusy=true;lastObjectInfer=now;
-  try{const pred=await model.detect(video);draw(pred)}
+  try{if(prepareInferenceFrame()){
+   const pred=await model.detect(inferenceCanvas);
+   const sx=canvas.width/inferenceCanvas.width,sy=canvas.height/inferenceCanvas.height;
+   for(const item of pred){item.bbox=[item.bbox[0]*sx,item.bbox[1]*sy,item.bbox[2]*sx,item.bbox[3]*sy];}
+   draw(pred);
+  }}
   catch(e){$('message').textContent='Detection error: '+e.message}
   finally{objectLoopBusy=false}
  }
@@ -450,9 +463,10 @@ $('start').onclick=async()=>{
  if(running)return;
  try{
  $('message').textContent='Requesting camera and motion-sensor permission…';enableMotionSensors();
- stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480},frameRate:{ideal:30,max:30}},audio:false});
+ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:60}},audio:false});
  video.srcObject=stream;await video.play();resize();
  $('message').textContent='Loading object recognition model… This requires an internet connection.';
+ if(window.tf&&tf.setBackend){try{await tf.setBackend('webgl');await tf.ready()}catch(backendError){console.warn('WebGL unavailable; using default TFJS backend',backendError)}}
  if(!model){model=await cocoSsd.load({base:'lite_mobilenet_v2'})}if(!hands){$('message').textContent='Loading hand skeleton model…';await setupHands()}
  $('connection').textContent='MODEL READY';$('connection').style.color='#32d583';
  running=true;$('message').textContent='Camera and AI active · motion runs at the camera frame rate.';startGPS();setupMotion();

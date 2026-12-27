@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d14">
+<title>ROADGUARD AI — Safari Prototype</title>
+<style>
+:root{color-scheme:dark;--bg:#080d14;--panel:#111b27;--line:#263748;--muted:#9aabba;--green:#32d583;--amber:#f5b942;--red:#ff515b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f7fb;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:850px;margin:auto;padding:16px;padding-bottom:34px}
+header{display:flex;justify-content:space-between;align-items:center;margin:6px 0 16px}
+h1{font-size:21px;letter-spacing:1px;margin:0} .sub{color:var(--muted);font-size:12px;margin-top:4px}
+.pill{border:1px solid var(--line);border-radius:99px;padding:7px 10px;color:var(--muted);font-size:11px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:13px;margin:12px 0}
+.videoWrap{position:relative;background:#02060a;border-radius:14px;overflow:hidden;aspect-ratio:4/3}
+video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+video{transform:scaleX(-1)} canvas{pointer-events:none}
+.status{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 12px}
+.status strong{font-size:22px;letter-spacing:.5px}.status small{display:block;color:var(--muted);margin-top:3px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:7px;background:var(--green);box-shadow:0 0 12px currentColor}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.metric{background:#0b131d;border-radius:12px;padding:11px}.metric b{font-size:20px;display:block}.metric span{font-size:11px;color:var(--muted)}
+button{border:0;border-radius:12px;padding:13px 15px;font-weight:700;font-size:14px;cursor:pointer}
+.primary{background:#dcecff;color:#07111b;flex:1}.secondary{background:#263748;color:#fff}
+.actions{display:flex;gap:9px;margin-top:12px}
+.note{font-size:12px;line-height:1.5;color:var(--muted)}
+#objects{display:grid;gap:7px}.obj{display:flex;justify-content:space-between;gap:8px;padding:9px 10px;border-radius:10px;background:#0b131d;font-size:13px}
+.tag{font-size:10px;border-radius:99px;padding:4px 7px;background:#193b2c;color:var(--green)}
+.warning{color:var(--amber)}.danger{color:var(--red)}
+footer{color:var(--muted);font-size:11px;line-height:1.5;margin:14px 2px}
+@media(max-width:420px){main{padding:12px}.metrics{gap:6px}.metric{padding:9px}.metric b{font-size:18px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>ROADGUARD <span style="color:#32d583">AI</span></h1><div class="sub">SAFARI EDITION · PROTOTYPE 001</div></div><div class="pill" id="connection">MODEL OFFLINE</div></header>
+
+<section class="panel">
+  <div class="status"><div><strong id="riskTitle">SYSTEM STANDBY</strong><small id="riskText">Start the camera to begin visual detection.</small></div><div><span class="dot" id="riskDot"></span></div></div>
+  <div class="videoWrap"><video id="video" autoplay muted playsinline></video><canvas id="overlay"></canvas></div>
+  <div class="actions"><button class="primary" id="start">START CAMERA</button><button class="secondary" id="stop">STOP</button></div>
+  <p class="note" id="message">Camera access requires HTTPS and your permission. Keep the phone mounted securely; never handle it while driving.</p>
+</section>
+
+<section class="panel">
+  <div class="metrics">
+    <div class="metric"><b id="count">0</b><span>OBJECTS</span></div>
+    <div class="metric"><b id="people">0</b><span>PEOPLE</span></div>
+    <div class="metric"><b id="vehicles">0</b><span>VEHICLES</span></div>
+  </div>
+</section>
+
+<section class="panel">
+  <div style="font-weight:700;margin-bottom:10px">LIVE DETECTIONS</div>
+  <div id="objects"><div class="note">No detections yet.</div></div>
+</section>
+
+<section class="panel">
+  <div style="font-weight:700;margin-bottom:8px">WHAT THIS PROTOTYPE CAN MEASURE</div>
+  <p class="note">It identifies supported object classes in the camera image and tracks changes in their screen position and apparent size. It does <b>not</b> know reliable real-world distance, object speed, or time-to-collision from a single phone camera. Red/amber indicators are visual proximity heuristics, not certified collision warnings.</p>
+  <div class="actions"><button class="secondary" id="sound">TEST SOUND</button><button class="secondary" id="voice">TEST VOICE</button></div>
+</section>
+<footer>ROADGUARD AI is an experimental driver-assistance prototype, not a safety device. It can miss or misclassify objects. Do not rely on it for braking, steering, or collision avoidance. Use the vehicle's factory safety systems and obey traffic laws.</footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const video=$('video'), canvas=$('overlay'), ctx=canvas.getContext('2d');
+let stream=null, model=null, running=false, raf=null, lastAlert=0, previous=new Map(), lastPred=[];
+const relevant=new Set(['person','car','truck','bus','motorcycle','bicycle','dog','cat','horse','cow','sheep','bird']);
+const vehicles=new Set(['car','truck','bus','motorcycle','bicycle']);
+function say(t){if(!('speechSynthesis'in window))return; speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}
+function beep(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const a=new AC(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.setValueAtTime(.001,a.currentTime);g.gain.exponentialRampToValueAtTime(.18,a.currentTime+.02);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.22);o.start();o.stop(a.currentTime+.24);setTimeout(()=>a.close(),400)}catch(e){}}
+function setRisk(level,title,desc){$('riskTitle').textContent=title;$('riskText').textContent=desc;$('riskTitle').style.color=level==='red'?'#ff515b':level==='amber'?'#f5b942':'#32d583';$('riskDot').style.background=level==='red'?'#ff515b':level==='amber'?'#f5b942':'#32d583';$('riskDot').style.color=$('riskDot').style.background}
+function resize(){const w=video.videoWidth||640,h=video.videoHeight||480;canvas.width=w;canvas.height=h}
+function riskFor(p){const [x,y,w,h]=p.bbox;const area=w*h/(canvas.width*canvas.height);const cx=(x+w/2)/canvas.width;const bottom=(y+h)/canvas.height;const central=cx>.25&&cx<.75;return (area>.19&&bottom>.72&&central)?'red':(area>.09&&bottom>.58&&central)?'amber':'green'}
+function draw(pred){ctx.clearRect(0,0,canvas.width,canvas.height);let visible=pred.filter(p=>relevant.has(p.class)&&p.score>.48);let people=0,veh=0,rows=[],highest='green';
+ for(const p of visible){const [x,y,w,h]=p.bbox;const r=riskFor(p);if(r==='red'||(r==='amber'&&highest==='green'))highest=r;if(p.class==='person')people++;if(vehicles.has(p.class))veh++;
+ const color=r==='red'?'#ff515b':r==='amber'?'#f5b942':'#32d583';
+ ctx.strokeStyle=color;ctx.lineWidth=Math.max(2,canvas.width/320*1.5);ctx.strokeRect(x,y,w,h);
+ ctx.fillStyle=color;const label=p.class+' '+Math.round(p.score*100)+'%';ctx.font=`bold ${Math.max(13,canvas.width/38)}px sans-serif`;const tw=ctx.measureText(label).width;ctx.fillRect(x,Math.max(0,y-24),tw+10,23);ctx.fillStyle='#061018';ctx.fillText(label,x+5,Math.max(17,y-7));
+ rows.push({name:p.class,confidence:Math.round(p.score*100),risk:r});
+ }
+ $('count').textContent=visible.length;$('people').textContent=people;$('vehicles').textContent=veh;
+ $('objects').innerHTML=rows.length?rows.map(o=>`<div class="obj"><span>${o.name} · ${o.confidence}%</span><span class="tag" style="color:${o.risk==='red'?'#ff515b':o.risk==='amber'?'#f5b942':'#32d583'}">${o.risk.toUpperCase()}</span></div>`).join(''):'<div class="note">No supported objects detected.</div>';
+ if(highest==='red'){setRisk('red','HIGH VISUAL RISK','Large object near the lower central image area.');if(Date.now()-lastAlert>2200){beep();lastAlert=Date.now()}}
+ else if(highest==='amber'){setRisk('amber','OBJECT APPROACHING?','Visual heuristic only — check the road directly.');}
+ else if(visible.length){setRisk('green','OBJECTS DETECTED','No high visual-risk heuristic triggered.')}
+ else setRisk('green','ROAD VIEW ACTIVE','No supported objects currently detected.');
+}
+async function loop(){if(!running)return;if(video.readyState>=2){try{const pred=await model.detect(video);draw(pred)}catch(e){$('message').textContent='Detection error: '+e.message}}raf=requestAnimationFrame(loop)}
+$('start').onclick=async()=>{
+ if(running)return;
+ try{
+ $('message').textContent='Requesting camera permission…';
+ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+ video.srcObject=stream;await video.play();resize();
+ $('message').textContent='Loading object recognition model… This requires an internet connection.';
+ if(!model){model=await cocoSsd.load({base:'lite_mobilenet_v2'})}
+ $('connection').textContent='MODEL READY';$('connection').style.color='#32d583';
+ running=true;$('message').textContent='Camera and model active. Detection is experimental.';loop();
+ }catch(e){$('message').textContent='Could not start: '+e.message+'. Use Safari over HTTPS, allow camera access, and check your internet connection.';if(stream)stream.getTracks().forEach(t=>t.stop());stream=null}
+};
+$('stop').onclick=()=>{running=false;if(raf)cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);setRisk('green','SYSTEM STANDBY','Camera stopped.');$('message').textContent='Camera stopped.';$('connection').textContent=model?'MODEL READY':'MODEL OFFLINE'};
+$('sound').onclick=beep;$('voice').onclick=()=>say('Roadguard AI audio test. Please keep your eyes on the road.');
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running){/* Browser may suspend processing in background. */$('message').textContent='Safari is in the background; camera detection may pause.'}});
+</script>
+</body></html>
